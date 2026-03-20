@@ -294,9 +294,16 @@ ensure_yay() {
 install_quickshell() {
     log_info "Installing quickshell-git (AUR)..."
 
+    # Accept the pacman repo version if already installed
     if pacman -Q quickshell-git &>/dev/null 2>&1; then
-        log_success "quickshell-git already installed"
+        log_success "quickshell-git (AUR) already installed"
         SKIPPED+=("quickshell-git")
+        return 0
+    fi
+
+    if pacman -Q quickshell &>/dev/null 2>&1; then
+        log_warn "quickshell (pacman repo) detected — using as-is. Note: the AUR quickshell-git build has additional features enabled."
+        SKIPPED+=("quickshell")
         return 0
     fi
 
@@ -316,8 +323,14 @@ install_quickshell() {
 install_dms() {
     log_info "Installing DMS Linux..."
 
-    # Official one-line installer as published on danklinux.com.
-    if curl -fsSL https://install.danklinux.com | sh >> "$LOG_FILE" 2>&1; then
+    # The DMS installer is interactive — it needs a live TTY.
+    # Do NOT redirect stdout/stderr to the log file here.
+    echo
+    echo -e "${CYAN}${BOLD}>>> Launching the DMS interactive installer now...${RESET}"
+    echo -e "${DIM}    (This runs in your terminal directly — follow the on-screen prompts)${RESET}"
+    echo
+
+    if curl -fsSL https://install.danklinux.com | sh; then
         log_success "DMS Linux installed"
         INSTALLED+=("DMS Linux")
         return 0

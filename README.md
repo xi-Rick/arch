@@ -155,6 +155,10 @@ Source:  AUR (via yay)
 ```
 
 > **`quickshell-git` is installed before DMS Linux runs.** The AUR build is more upstream than the pacman repo package and is the version Dank targets — it has additional features enabled that the repo package ships without. Installing it first pre-satisfies the dependency so Dank's installer never touches it; if DMS runs first and pulls in the repo version instead, conflicts and hard-to-diagnose breakage can follow.
+>
+> If `quickshell` (the pacman repo package) is already installed the AUR build is skipped and a warning is printed noting the repo version may lack features. If `quickshell-git` is already installed it is silently skipped.
+
+**The DMS installer is interactive** — it runs directly in your terminal with no output redirection so its TUI renders normally. The script prints a notice before handing control over.
 
 ---
 
