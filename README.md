@@ -1,14 +1,7 @@
 <div align="center">
 
-<pre>
- █████  ██████   ██████ ██   ██     ██      ██ ███    ██ ██    ██ ██   ██ 
-██   ██ ██   ██ ██      ██   ██     ██      ██ ████   ██ ██    ██  ██ ██  
-███████ ██████  ██      ███████     ██      ██ ██ ██  ██ ██    ██   ███   
-██   ██ ██   ██ ██      ██   ██     ██      ██ ██  ██ ██ ██    ██  ██ ██  
-██   ██ ██   ██  ██████ ██   ██     ███████ ██ ██   ████  ██████  ██   ██ 
-</pre>
 
-**Post-install configurator for Arch Linux — opinionated, interactive, and idempotent.**
+**A Full Boot Rice Post-install configurator for Arch Linux — opinionated, interactive, and idempotent.**
 
 Hosted at **[post-install-arch.vercel.app](https://post-install-arch.vercel.app)**
 
