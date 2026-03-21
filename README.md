@@ -12,6 +12,8 @@
 
 Hosted at **[post-install-arch.vercel.app](https://post-install-arch.vercel.app)**
 
+![Arch Linux Post-Install Configurator](public/term.png)
+
 </div>
 
 ---
@@ -131,7 +133,7 @@ Installs and enables [SDDM](https://github.com/sddm/sddm) as the system display 
 
 ---
 
-### `04` — Desktop — DMS + Quickshell
+### `04` — Desktop — DMS Linux
 
 <div align="center">
 
@@ -139,24 +141,11 @@ Installs and enables [SDDM](https://github.com/sddm/sddm) as the system display 
 
 </div>
 
-The final layer: a fully themed desktop environment built on two components installed in sequence.
-
 **DMS Linux** — [danklinux.com](https://danklinux.com) is a curated dotfile and configuration suite for a polished Material Shell desktop. Fetched and piped directly from the official installer:
 
 ```
 Source: https://install.danklinux.com
 ```
-
-**Quickshell** — [quickshell.outfoxxed.me](https://quickshell.outfoxxed.me/) is a highly configurable Qt-based shell component toolkit installed from the AUR:
-
-```
-Package: quickshell-git
-Source:  AUR (via yay)
-```
-
-> **`quickshell-git` is installed before DMS Linux runs.** The AUR build is more upstream than the pacman repo package and is the version Dank targets — it has additional features enabled that the repo package ships without. Installing it first pre-satisfies the dependency so Dank's installer never touches it; if DMS runs first and pulls in the repo version instead, conflicts and hard-to-diagnose breakage can follow.
->
-> If `quickshell` (the pacman repo package) is already installed the AUR build is skipped and a warning is printed noting the repo version may lack features. If `quickshell-git` is already installed it is silently skipped.
 
 **The DMS installer is interactive** — it runs directly in your terminal with no output redirection so its TUI renders normally. The script prints a notice before handing control over.
 

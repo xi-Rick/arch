@@ -33,7 +33,6 @@ readonly MAGENTA='\033[0;35m'
 # ── Global state ────────────────────────────────────────────────────────────
 INSTALLED=()
 FAILED=()
-SKIPPED=()
 
 # ── Optional config override ─────────────────────────────────────────────────
 # You can create ~/.config/arch-post-install.conf to override any defaults.
@@ -281,42 +280,6 @@ ensure_yay() {
     if ! command -v yay &>/dev/null; then
         log_error "yay is not installed. This should have been caught in pre-flight. Aborting."
         exit 1
-    fi
-}
-
-# NOTE: quickshell-git MUST be installed before DMS Linux.
-# The AUR version (quickshell-git) is more upstream than the pacman repo package
-# and is the build Dank targets — it has additional features enabled that the
-# repo package ships without.  Installing it here first pre-satisfies the
-# dependency so Dank's own installer never touches it.  If Dank's script runs
-# first and pulls in the pacman repo version instead, it can silently conflict
-# with or downgrade the package, causing hard-to-diagnose breakage later.
-install_quickshell() {
-    log_info "Installing quickshell-git (AUR)..."
-
-    # Accept the pacman repo version if already installed
-    if pacman -Q quickshell-git &>/dev/null 2>&1; then
-        log_success "quickshell-git (AUR) already installed"
-        SKIPPED+=("quickshell-git")
-        return 0
-    fi
-
-    if pacman -Q quickshell &>/dev/null 2>&1; then
-        log_warn "quickshell (pacman repo) detected — using as-is. Note: the AUR quickshell-git build has additional features enabled."
-        SKIPPED+=("quickshell")
-        return 0
-    fi
-
-    ensure_yay
-
-    if yay -S --noconfirm quickshell-git >> "$LOG_FILE" 2>&1; then
-        log_success "quickshell-git installed"
-        INSTALLED+=("quickshell-git")
-        return 0
-    else
-        log_error "Failed to install quickshell-git"
-        FAILED+=("quickshell-git")
-        return 1
     fi
 }
 
@@ -638,8 +601,27 @@ EOF
 
     log_info "GRUB entry '${entry_name}' written (root UUID: ${root_uuid}, boot UUID: ${boot_uuid})"
 
+    # ── Install pacman hook to regenerate GRUB on kernel updates ────────────
+    # Without this, 40_custom's hardcoded kernel suffix would break silently
+    # after a kernel upgrade because grub-mkconfig is never re-run.
+    sudo mkdir -p /etc/pacman.d/hooks
+    sudo tee /etc/pacman.d/hooks/99-grub-update.hook > /dev/null << 'HOOK'
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = File
+Target = boot/vmlinuz-*
+
+[Action]
+Description = Updating GRUB configuration after kernel change...
+When = PostTransaction
+Exec = /usr/bin/grub-mkconfig -o /boot/grub/grub.cfg
+HOOK
+    log_success "pacman hook installed — GRUB will auto-update on kernel changes"
+
     # ── Regenerate GRUB config ────────────────────────────────────────────────
-    if ! sudo grub-mkconfig -o /boot/grub/grub.cfg >> "$LOG_FILE" 2>&1; then
+    if ! sudo grub-mkconfig -o /boot/grub/grub.cfg < /dev/null >> "$LOG_FILE" 2>&1; then
         log_error "Failed to regenerate GRUB config"
         FAILED+=("GRUB Config")
         rm -rf "$temp_dir"
@@ -657,7 +639,7 @@ install_sddm() {
 
     # Install SDDM
     if ! pacman -Q sddm &>/dev/null; then
-        sudo pacman -S --noconfirm sddm qt6-declarative >> "$LOG_FILE" 2>&1 || {
+        sudo pacman -S --noconfirm sddm qt6-declarative < /dev/null >> "$LOG_FILE" 2>&1 || {
             log_error "Failed to install SDDM"
             FAILED+=("SDDM")
             return 1
@@ -665,12 +647,12 @@ install_sddm() {
     fi
 
     # Enable SDDM
-    sudo systemctl enable sddm >> "$LOG_FILE" 2>&1
+    sudo systemctl enable sddm < /dev/null >> "$LOG_FILE" 2>&1
 
     # Install theme
     local temp_dir=$(mktemp -d)
-    if git clone --depth=1 https://github.com/uiriansan/SilentSDDM "$temp_dir/SilentSDDM" >> "$LOG_FILE" 2>&1; then
-        if (cd "$temp_dir/SilentSDDM" && sudo ./install.sh >> "$LOG_FILE" 2>&1); then
+    if git clone --depth=1 https://github.com/uiriansan/SilentSDDM "$temp_dir/SilentSDDM" < /dev/null >> "$LOG_FILE" 2>&1; then
+        if (cd "$temp_dir/SilentSDDM" && sudo ./install.sh < /dev/null >> "$LOG_FILE" 2>&1); then
             log_success "SilentSDDM installed"
             INSTALLED+=("SDDM")
         else
@@ -791,7 +773,6 @@ main() {
 
     # Installation steps
     local steps=(
-        "Quickshell (AUR)"
         "DMS Linux"
         "Plymouth Boot Animation"
         "GRUB Star Trek Theme"
@@ -801,28 +782,26 @@ main() {
     local total_steps=${#steps[@]}
     local current_step=0
 
-    # Step 1: Quickshell
+    # Step 1: DMS Linux
     show_progress 0 $total_steps "Starting ${steps[0]}..."
-    install_quickshell
-    current_step=$((current_step + 1))
-    show_progress $current_step $total_steps "${steps[$((current_step-1))]} done"
-
-    # Step 2: DMS Linux
     install_dms
     current_step=$((current_step + 1))
     show_progress $current_step $total_steps "${steps[$((current_step-1))]} done"
+    echo
 
-    # Step 3: Plymouth
+    # Step 2: Plymouth
     install_plymouth
     current_step=$((current_step + 1))
     show_progress $current_step $total_steps "${steps[$((current_step-1))]} done"
+    echo
 
-    # Step 4: GRUB Theme
+    # Step 3: GRUB Theme
     install_grub_theme
     current_step=$((current_step + 1))
     show_progress $current_step $total_steps "${steps[$((current_step-1))]} done"
+    echo
 
-    # Step 5: SDDM
+    # Step 4: SDDM
     install_sddm
     current_step=$((current_step + 1))
     show_progress $current_step $total_steps "${steps[$((current_step-1))]} done"
@@ -841,7 +820,6 @@ main() {
     echo -e "${DIM}  ════════════════════════════════════════════════════════════════════${RESET}"
     echo
     echo -e "  ${BLUE}${BOLD}✓ Installed:${RESET} ${#INSTALLED[@]} items"
-    echo -e "  ${DIM}${BOLD}⊘ Skipped:${RESET}   ${#SKIPPED[@]} items"
     echo -e "  ${YELLOW}${BOLD}⚠ Failed:${RESET}    ${#FAILED[@]} items"
     echo
     echo -e "  ${CYAN}Log file:${RESET}  $LOG_FILE"
@@ -855,13 +833,6 @@ main() {
         printf '  • %s\n' "${FAILED[@]}"
         echo
         echo -e "Check the log for details: ${CYAN}$LOG_FILE${RESET}"
-    fi
-
-    # Show details if any skipped
-    if [[ ${#SKIPPED[@]} -gt 0 ]]; then
-        echo -e "${DIM}${BOLD}Skipped (already installed):${RESET}"
-        printf '  • %s\n' "${SKIPPED[@]}"
-        echo
     fi
 
     # Ask for reboot
